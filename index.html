@@ -165,8 +165,10 @@ html.noscroll{overflow:hidden}.stw.fs{background:var(--bg);display:flex;flex-dir
 .f-h .f-bk{top:6px;right:6px}
 .f-c:hover,.f-h:hover{z-index:4}
 .f-glw{position:absolute;left:0;top:0;bottom:0;right:0;pointer-events:none;overflow:hidden;z-index:2}
-.f-glw div{position:absolute;left:0;transform:translateY(-50%);font-size:12px;color:var(--mute);background:var(--bg);padding:4px 10px 4px max(1vw,10px);border-radius:0 12px 12px 0;box-shadow:1px 0 0 var(--line);white-space:nowrap}
-.f-glw div.h{top:0;transform:none;border-radius:0 0 12px 12px;padding:4px 12px}
+.f-glw div{position:absolute;left:0;right:0;transform:translateY(-50%);font-size:12px;color:var(--mute);padding:4px 8px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.f-glw.v{overflow:visible;border-right:1px solid var(--line);background:var(--bg)}
+.f-glw div.h{top:0;right:auto;transform:none;text-align:left;padding:4px 10px}
+.f-glw.h{overflow:hidden;background:var(--bg);border-bottom:1px solid var(--line)}
 .stage{position:relative}
 .f-pr{border-style:dashed;border-top-style:solid}
 .f-sel{outline:3px solid var(--red);outline-offset:2px}
@@ -670,7 +672,7 @@ function renderV(){
  const w=maxX-minX+PAD*2,h=depth*RH+PAD;dims={w,h};
  const x0=-minX+PAD,yOf=l=>PAD+(depth-1-l)*RH;
  let html='',paths='';const placed=[];
- rows=[];for(let l=1;l<depth;l++)rows.push({at:yOf(l)+CDH/2,t:genName(l)});
+ rows=[];for(let l=1;l<depth;l++)rows.push({at:yOf(l)+CDH/2,t:genName(l),n:l});
  const walk=(t,cx,l)=>{const y=yOf(l);
   t.u.forEach((id,i)=>{const x=cx+t.off[i]-CW/2;html+=cardV(id,x,y);placed.push([id,x,y]);if(P[id].wf)paths+=`<path d="M${cx+t.off[i-1]+CW/2},${y+CDH/2} H${x}"/>`;const a=P[id].sib;if(a&&t.u.includes(a))paths+=`<path class="sb" d="M${cx+t.off[i]},${y} V${y-11} H${cx+t.off[t.u.indexOf(a)]} V${y}"/>`});
   for(const s of t.subs){const px=cx+s.dx,py=yOf(l+1)+CDH,pxp=cx+t.off[t.u.indexOf(s.p)],my=y-34;
@@ -705,7 +707,7 @@ function renderH(){
   if(!ps.length){pos[id]={x:PAD+d*HC,y:PAD+20+slot*HR,d};slot++;return pos[id].y}
   const ys=ps.map((q,i)=>{const s=sibsOf(q),put=()=>s.forEach(b=>putS(b,d+1));const first=i===0&&!(ps.length===1&&P[q].sx==='f');if(first)put();const y=l(q,d+1);if(!first)put();return y});pos[id]={x:PAD+d*HC,y:(Math.min(...ys)+Math.max(...ys))/2,d};return pos[id].y};
  l(ROOT,0);if(wife[ROOT]){pos[wife[ROOT]]={x:PAD,y:pos[ROOT].y+HR,d:0};if(!(open.has(ROOT)&&par(ROOT).length))slot++}sibsOf(ROOT).forEach(b=>putS(b,0));const w=PAD*2+maxD*HC+HW+50,h=PAD*2+20+slot*HR;dims={w,h};
- rows=[];for(let d=1;d<=maxD;d++)rows.push({at:PAD+d*HC,t:genName(d)});
+ rows=[];for(let d=1;d<=maxD;d++)rows.push({at:PAD+d*HC,t:genName(d),n:d});
  let html='',paths='';
  for(const id in pos){const p=P[id],o=pos[id];
   if(p.wf&&pos[p.wf]){const a=pos[p.wf];paths+=`<path d="M${a.x+24},${a.y+HH} V${o.y}"/>`}
@@ -724,10 +726,16 @@ const genName=d=>d<=4?['','родители','деды','прадеды','пра
 let rows=[];
 const glEl=document.getElementById('gl');
 function placeLabels(){
- glEl.style.top=stage.offsetTop+'px';glEl.style.height=stage.clientHeight+'px';glEl.style.width=stage.clientWidth+'px';glEl.style.bottom='auto';glEl.style.right='auto';
- if(mode==='v')glEl.innerHTML=rows.map(r=>`<div style="top:${r.at*k-stage.scrollTop}px">${esc(r.t)}</div>`).join('');
- else glEl.innerHTML=rows.map(r=>`<div class="h" style="left:${r.at*k-stage.scrollLeft}px">${esc(r.t)}</div>`).join('');
- glEl.className='f-glw '+(mode==='v'?'v':'h');
+ const sh=k<.6,G=mode==='v'?(sh?30:100):0,T=mode==='h'?28:0;
+ stage.style.marginLeft=G+'px';stage.style.marginTop=T+'px';
+ glEl.style.left='0px';glEl.style.right='auto';glEl.style.bottom='auto';
+ glEl.style.top=stage.offsetTop+'px';glEl.style.height=stage.clientHeight+'px';glEl.style.width=(G||stage.clientWidth)+'px';
+ if(mode==='h'){glEl.style.top=(stage.offsetTop-T)+'px';glEl.style.height=T+'px';glEl.style.width=stage.clientWidth+'px';glEl.style.left=stage.offsetLeft+'px'}
+ let last=-1e9,out='';
+ for(const r of rows){const t=sh?r.n:r.t;
+  if(mode==='v'){const y=r.at*k-stage.scrollTop;if(y<8||y>stage.clientHeight-8||Math.abs(y-last)<22)continue;last=y;out+=`<div style="top:${y}px">${esc(t)}</div>`}
+  else{const x=r.at*k-stage.scrollLeft,w=String(t).length*7+24;if(x<-w||x>stage.clientWidth||Math.abs(x-last)<w)continue;last=x;out+=`<div class="h" style="left:${Math.max(0,x)}px">${esc(t)}</div>`}}
+ glEl.innerHTML=out;glEl.className='f-glw '+(mode==='v'?'v':'h');
 }
 stage.addEventListener('scroll',placeLabels,{passive:true});
 
